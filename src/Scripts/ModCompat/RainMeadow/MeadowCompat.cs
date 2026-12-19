@@ -11,8 +11,8 @@ public static class MeadowCompat
         try
         {
             _ = new Hook(
-                typeof(PlayerSpecificOnlineHud).GetMethod(nameof(PlayerSpecificOnlineHud.Update), BindingFlags.Instance | BindingFlags.Public),
-                typeof(MeadowCompat).GetMethod(nameof(OnPlayerSpecificOnlineHudUpdate), BindingFlags.Static | BindingFlags.NonPublic)
+                typeof(PlayerSpecificOnlineHud).GetMethod(nameof(PlayerSpecificOnlineHud.GetTargetDrawPos), BindingFlags.Instance | BindingFlags.Public),
+                typeof(MeadowCompat).GetMethod(nameof(OnPlayerSpecificOnlineHudGetTargetDrawPos), BindingFlags.Static | BindingFlags.NonPublic)
             );
         }
         catch (Exception e)
@@ -143,46 +143,46 @@ public static class MeadowCompat
     }
 
     // Raise the HUD so it doesn't obscure the active pearl
-    private static void OnPlayerSpecificOnlineHudUpdate(Action<PlayerSpecificOnlineHud> orig, PlayerSpecificOnlineHud self)
+    private static (Vector2 pos, Vector2 dir)? OnPlayerSpecificOnlineHudGetTargetDrawPos(Func<PlayerSpecificOnlineHud, float, (Vector2 pos, Vector2 dir)?> orig, PlayerSpecificOnlineHud self, float timeStacker)
     {
-        orig(self);
+        var result = orig(self, timeStacker);
+
+        if (result is not { } drawPos)
+        {
+            return result;
+        }
 
         if (self.abstractPlayer is null) // just sidestep a warning
         {
-            return;
+            return result;
         }
 
         if (self.abstractPlayer.realizedCreature is not Player player)
         {
-            return;
+            return result;
         }
 
         if (!player.TryGetPearlcatModule(out var playerModule))
         {
-            return;
+            return result;
         }
 
         if (playerModule.ActivePearl is null)
         {
-            return;
+            return result;
         }
 
         if (player.abstractCreature.Room != self.camera.room?.abstractRoom)
         {
-            return;
+            return result;
         }
 
         if (!self.camera.PositionCurrentlyVisible(player.firstChunk.pos, 10.0f, true))
         {
-            return;
+            return result;
         }
 
-        if (!self.found)
-        {
-            return;
-        }
-
-        self.drawpos.y += 50.0f;
+        return (drawPos.pos + new Vector2(0.0f, 50.0f), drawPos.dir);
     }
 
 
